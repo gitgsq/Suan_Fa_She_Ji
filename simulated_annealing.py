@@ -1,12 +1,9 @@
 # -*- coding: utf-8 -*-
-"""模拟退火求解团队形成问题（成员三）。
-
+"""模拟退火求解团队形成问题。
 输入：清洗结果/clean_<数据集>.csv、清洗结果/targets.csv
-输出：results/sa_results.csv（统一结果表，交成员二汇总）
-      results/sa_teams.csv（团队明细，供核对）
-
+输出：results/sa_results.csv（统一结果表）、results/sa_teams.csv（团队明细）
 成本函数：cost_i = 1 + √(k_i − 1)
-算法参数：初始温度 T0=10，降温系数 0.95，每温迭代 200 次，终止温度 1e-3，种子 42
+参数：初始温度 T0=10，降温系数 0.95，每温迭代 200 次，终止温度 1e-3，种子 42
 """
 
 import csv
@@ -18,15 +15,14 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 DATA_DIR = BASE / "清洗结果"
 OUT_DIR = BASE / "results"
+
 ALGORITHM = "模拟退火"
 SEED = 42
-
 T0 = 10.0
 T_MIN = 1e-3
 COOLING = 0.95
 ITER_PER_TEMP = 200
 PENALTY = 100.0  # 每项未覆盖技能的罚分，保证不可行解不会成为最终解
-
 DATASETS = ["UMP", "IMDB", "ACM", "DBLP"]
 
 
@@ -58,10 +54,8 @@ def load_targets(path):
 
 
 def greedy_init(cands, R, rng):
-    """用贪心得到一个可行初始解，作为模拟退火的起点。"""
     uncovered = set(R)
-    selected = []
-    used = set()
+    selected, used = [], set()
     while uncovered:
         best, best_score = None, -1.0
         for i, c in enumerate(cands):
@@ -82,9 +76,10 @@ def greedy_init(cands, R, rng):
 
 
 class SAState:
+    #退火状态：维护选中集合、技能覆盖计数、未覆盖数量与累计成本。
+
     def __init__(self, cands, R):
         self.cands = cands
-        self.R = R
         self.selected = [False] * len(cands)
         self.cover = {s: 0 for s in R}
         self.uncovered = len(R)
@@ -172,7 +167,6 @@ def run_sa(cands, R, rng):
             new_score = state.score()
             delta = new_score - old_score
             if delta < 0 or rng.random() < math.exp(-delta / temperature):
-                # 接受新状态，维护选中/未选清单
                 if move == "add":
                     drop(unselected_list, out_pos, i)
                     add(selected_list, sel_pos, i)
@@ -188,7 +182,6 @@ def run_sa(cands, R, rng):
                     best_feasible = state.team_ids()
                     best_feasible_cost = state.cost
             else:
-                # 回退本次移动
                 if move == "add":
                     state._remove(i)
                 elif move == "remove":
@@ -217,13 +210,12 @@ def main():
             t0 = time.perf_counter()
             team, total_cost, coverage = run_sa(cands, R, rng)
             elapsed = time.perf_counter() - t0
-            n_target = int(row["n_target"])
             results.append({
                 "dataset_name": name,
                 "alpha": row["alpha"],
                 "seed": SEED,
                 "N": len(cands),
-                "n_target": n_target,
+                "n_target": int(row["n_target"]),
                 "algorithm_name": ALGORITHM,
                 "total_cost": round(total_cost, 3),
                 "select_person_cnt": len(team),

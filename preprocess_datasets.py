@@ -1,17 +1,10 @@
-#!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""团队形成问题：四个真实数据集的统一预处理（只输出 CSV）。
-
-原始格式（每行一位候选人）：候选人标识 = 技能1, 技能2, ...
-产物（全部为 CSV，UTF-8 带 BOM，Excel 双击即可打开）：
-    clean_UMP.csv / clean_IMDB.csv / clean_ACM.csv / clean_DBLP.csv
-        列：candidate_id, k, skills（技能用分号分隔）
-    targets.csv
-        列：dataset, alpha, seed, n_skills_total, n_target, target_skills
-
+"""四个真实数据集的统一预处理，输出清洗后的候选人表与目标技能集。
+输入：大作业-数据集/ 下的四个原始 txt（每行一位候选人：候选人标识 = 技能列表）
+输出：清洗结果/clean_<数据集>.csv，列 candidate_id, k, skills（技能分号分隔）
+      清洗结果/targets.csv，列 dataset, alpha, seed, n_skills_total, n_target, target_skills
 用法：
     python preprocess_datasets.py
-    python preprocess_datasets.py --data-dir 大作业-数据集 --out-dir 清洗结果
 """
 
 import argparse
@@ -20,23 +13,27 @@ import random
 from collections import Counter
 from pathlib import Path
 
+BASE = Path(__file__).resolve().parent
+DATA_DIR = BASE / "大作业-数据集"
+OUT_DIR = BASE / "清洗结果"
+
 DATASETS = {
     "UMP": "Staff_Expertise_DataSet.txt",
     "IMDB": "IMDB_DataSet.txt",
     "ACM": "ACM_DataSet.txt",
     "DBLP": "DBLP_DataSet.txt",
 }
-
 ALPHAS = [round(0.1 * i, 1) for i in range(1, 11)]
 TARGET_SEED = 42
 
 
 def norm_skill(s):
-    """技能名归一：去首尾空白、压缩内部空白、统一小写。"""
+    #技能名归一：去首尾空白、压缩内部空白、统一小写。
     return " ".join(s.split()).lower()
 
 
 def parse_file(path):
+    #解析原始记录，返回候选人顺序编号与各候选人技能集合。
     order, skills = [], {}
     for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
         line = line.strip()
@@ -46,8 +43,7 @@ def parse_file(path):
         cid = cid.strip()
         if not cid:
             continue
-        items = [norm_skill(x) for x in right.split(",")]
-        items = [x for x in items if x]
+        items = [norm_skill(x) for x in right.split(",") if x.strip()]
         if not items:
             continue
         if cid not in skills:
@@ -63,10 +59,9 @@ def open_csv(path):
 
 
 def main():
-    here = Path(__file__).resolve().parent
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data-dir", default=str(here / "大作业-数据集"))
-    ap.add_argument("--out-dir", default=str(here / "清洗结果"))
+    ap.add_argument("--data-dir", default=str(DATA_DIR))
+    ap.add_argument("--out-dir", default=str(OUT_DIR))
     args = ap.parse_args()
 
     data_dir, out_dir = Path(args.data_dir), Path(args.out_dir)
@@ -97,8 +92,8 @@ def main():
             target_rows.append([name, a, TARGET_SEED, len(all_skills), size,
                                 ";".join(sorted(rng.sample(all_skills, size)))])
 
-        print(f"{name:5s} 候选人={len(ids):5d} 技能={len(vocab):5d} "
-              f"人均技能={sum(len(skills[c]) for c in ids) / len(ids):.2f}")
+        avg = sum(len(skills[c]) for c in ids) / len(ids)
+        print(f"{name:5s} 候选人={len(ids):5d} 技能={len(vocab):5d} 人均技能={avg:.2f}")
 
     f, w = open_csv(out_dir / "targets.csv")
     with f:
