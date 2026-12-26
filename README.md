@@ -1,65 +1,168 @@
-# 成员1：基础贪心与加权（改进）贪心
+团队形成问题（Team Formation Problem）实验
 
-加权贪心为主算法，基础贪心保留为对照基线。两者共用同一套数据读取、成本口径与结果字段，四个真实数据集各跑 10 档 α，共 40 条结果。
 
-## 文件
 
-| 文件 | 作用 |
-|---|---|
-| `greedy_common.py` | 读清洗后的候选人 csv 与 targets 表、成本口径、覆盖校验、计时、统一结果行 |
-| `greedy_basic.py` | 基础贪心本体（按新增覆盖数选人，倒排索引 + 增量计数） |
-| `greedy_weighted.py` | 加权贪心本体（稀有度加权 + 性价比打分，倒排索引 + 增量增益） |
-| `run_basic.py` | 基础贪心批量入口 |
-| `run_weighted.py` | 加权贪心批量入口 |
-| `selftest.py` | 自测：覆盖率、成本公式、稀有技能优先、可复现、增量增益、两个版本的选人差异 |
-| `results/basic_result.csv` | 基础贪心结果（40 行） |
-| `results/weighted_result.csv` | 加权贪心结果（40 行） |
-| `results/compare_basic_vs_weighted.csv` | 两个版本逐实例的成本、人数与降幅对比 |
+&#x20;一、项目简介
 
-## 算法
 
-成本口径（团队统一，不修改）：\(cost_i = 1 + \sqrt{k_i - 1}\)。
 
-**基础贪心**：每轮选 \(g_i = |S_i \cap R'|\) 最大者（\(R'\) 为当前未覆盖目标集），平手取 \(k_i\) 小者，仍相同取 id 小者。成本不参与选择。
+在覆盖全部目标技能的前提下，选出总成本最低的团队。单个成员成本按“cost\_i = 1 + √(k\_i − 1)”计算，“k\_i”为该成员掌握的技能数。
 
-**加权贪心**：\(w_s = 1 / \text{拥有技能 } s \text{ 的候选人数}\)，每轮选
-\(\text{score}_i = \sum_{s \in S_i \cap R'} w_s \,/\, cost_i\) 最大的人；平手依次比较原始新增覆盖数、成本、id。
 
-**实现要点**：两者都用「技能 → 候选人」倒排索引维护增量增益；某人被选中后，只更新其新覆盖技能的持有者，不必每轮重算集合交。DBLP（5641 人）单次约 0.2~0.6 秒。
 
-## 运行
+实验使用四个真实数据集：UMP、IMDB、ACM、DBLP，按α=0.1\~1.0共十档生成目标技能集。
 
-```bash
-# 加权贪心，四个真实数据集全跑
-python run_weighted.py --clean-dir "..\清洗结果\清洗结果" --datasets UMP IMDB DBLP ACM ^
-    --out results/weighted_result.csv
+对比的算法包括：基础贪心、加权贪心、模拟退火、分支限界（分支限界仅在规模最小的 UMP 上运行，
 
-# 基础贪心，同一批实例
-python run_basic.py --clean-dir "..\清洗结果\清洗结果" --datasets UMP IMDB ACM DBLP ^
-    --out results/basic_result.csv
-```
+求精确最优解作为基准）。
 
-两个版本必须用同一份 `targets.csv`，保证同一实例上的目标集完全相同。
 
-## 输出字段
 
-`dataset, instance_type, alpha, algorithm, cost, team_size, target_num, covered_num, coverage_ok, time_s, seed`
+二、运行环境
 
-字段定义集中在 `greedy_common.result_row`，团队统一调整时只改这一处，便于合并进 `experiment_all_result.csv`。`algorithm` 字段区分 `greedy_basic` 与 `greedy_weighted`。
 
-## 结果概况
 
-| 数据集 | 加权相对基础的成本变化 | 加权更优的实例 |
-|---|---|---|
-| UMP | 平均降 2.5% | 7/10 |
-| IMDB | 平均升 1.9% | 5/10 |
-| ACM | 基本持平 | 5/10 |
-| DBLP | 平均降 1.8% | 10/10 |
+Python 3.10及以上
 
-## 自测
+预处理与各算法脚本只使用Python标准库，无需额外安装第三方包
 
-```bash
+运行绘图脚本需要 pandas、matplotlib：
+
+
+
+bash
+
+pip install pandas matplotlib
+
+
+
+三、目录结构
+
+
+
+Suan\_Fa\_She\_Ji-main/
+
+├── raw\_data/                      四个原始数据集 txt 与说明文档
+
+├── 清洗结果/                       预处理输出：clean\_<数据集>.csv、targets.csv
+
+├── results/                       根目录各算法结果表
+
+├── preprocess\_datasets.py         数据集预处理（根目录）
+
+├── simulated\_annealing.py        模拟退火
+
+├── run\_basic.py                   基础贪心批量入口
+
+├── run\_weighted.py                加权贪心批量入口
+
+├── greedy\_basic.py                 基础贪心本体
+
+├── greedy\_weighted.py              加权贪心本体
+
+├── greedy\_common.py               贪心公共模块（读数据、成本口径、覆盖校验、计时）
+
+├── selftest.py                    自测脚本
+
+└── pycharm1221/                   汇总与绘图模块
+
+&#x20;   ├── preprocess\_datasets.py     预处理（本目录清洗表）
+
+&#x20;   ├── common.py                  汇总公共模块
+
+&#x20;   ├── greedy\_weighted.py         加权贪心副本
+
+&#x20;   ├── simulated\_annealing.py    模拟退火副本
+
+&#x20;   ├── branch\_bound.py            分支限界
+
+&#x20;   ├── run\_experiment.py          三类算法结果汇总入口
+
+&#x20;   ├── plot\_results.py            结果汇总与对比图绘制
+
+&#x20;   ├── results/                   统一总表与分算法结果
+
+&#x20;   └── figures/                   生成的对比图
+
+
+
+四、运行顺序
+
+
+
+以下命令均在对应目录下打开终端执行。
+
+
+
+1\.预处理
+
+根目录：
+
+python preprocess\_datasets.py
+
+进入pycharm1221目录再跑一次：
+
+cd pycharm1221
+
+python preprocess\_datasets.py
+
+
+
+2\.根目录运行算法（回到项目根目录）
+
+\# 模拟退火
+
+python simulated\_annealing.py
+
+\# 加权贪心
+
+python run\_weighted.py --clean-dir "清洗结果" --datasets UMP IMDB ACM DBLP
+
+\# 基础贪心
+
+python run\_basic.py --clean-dir "清洗结果" --datasets UMP IMDB ACM DBLP
+
+
+
+3\.汇总三类算法结果（pycharm1221目录下）
+
+python run\_experiment.py --scope real
+
+
+
+4\.汇总并绘图
+
+python plot\_results.py
+
+生成的对比图保存在pycharm1221/figures/。
+
+
+
+5\.自测（可选）
+
+根目录执行：
+
 python selftest.py
-```
 
-7 项全部通过，含基础贪心与加权贪心在同一算例上选人顺序不同的验证。
+
+
+五、结果文件说明
+
+
+
+`results/sa\_results.csv`：模拟退火结果（40 条）
+
+`results/weighted\_result.csv`：加权贪心结果（40 条）
+
+`results/basic\_result.csv`：基础贪心结果（40 条）
+
+`pycharm1221/results/experiment\_all\_result.csv`：三类算法统一总表（90 条，
+
+含加权贪心 40、模拟退火 40、分支限界 10）
+
+`pycharm1221/results/summary\_real.csv`：按数据集 × 算法的汇总表
+
+`pycharm1221/figures/`：成本、耗时、近似比等对比图
+
+
+
