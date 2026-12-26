@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """四个真实数据集的统一预处理，输出清洗后的候选人表与目标技能集。
-输入：大作业-数据集/ 下的四个原始 txt（每行一位候选人：候选人标识 = 技能列表）
+输入：../raw_data/ 下的四个原始 txt（每行一位候选人：候选人标识 = 技能列表）
 输出：清洗结果/clean_<数据集>.csv，列 candidate_id, k, skills（技能分号分隔）
       清洗结果/targets.csv，列 dataset, alpha, seed, n_skills_total, n_target, target_skills
 用法：
@@ -14,7 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
-DATA_DIR = BASE / "大作业-数据集"
+DATA_DIR = BASE.parent / "raw_data"
 OUT_DIR = BASE / "清洗结果"
 
 DATASETS = {
